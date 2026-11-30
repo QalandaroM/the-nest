@@ -181,12 +181,13 @@ local function testSurvivor(): Player?
 	return sur
 end
 
--- Ранить выжившего: T.hurt("Leg", true) — глубокая рана ноги, T.hurt("Arm", false) — царапина руки
-function T.hurt(zone: string?, deep: boolean?, side: string?)
+-- Ранить выжившего: T.hurt("Leg", true) — глубокая рана ноги, T.hurt("Arm", false) — царапина руки.
+-- close = true — удар вплотную (только так может оторвать руку)
+function T.hurt(zone: string?, deep: boolean?, side: string?, close: boolean?)
 	local sur = testSurvivor()
 	local test = game.ServerStorage:FindFirstChild("WoundsTest")
 	if sur and test then
-		print(`THE NEST hurt {zone or "Leg"} deep={deep}:`, test:Invoke("hit", sur, zone or "Leg", deep == true, side))
+		print(`THE NEST hurt {zone or "Leg"} deep={deep}:`, test:Invoke("hit", sur, zone or "Leg", deep == true, side, close == true))
 	end
 end
 

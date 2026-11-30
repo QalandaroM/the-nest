@@ -100,7 +100,7 @@ local function setBloodDrip(w: Wound, on: boolean)
 		return
 	end
 	local emitter = part:FindFirstChild("BloodDrip") :: ParticleEmitter?
-	if on and not emitter then
+	if on and not emitter and not Config.SOFT_GORE then -- в мягкой версии капель крови не видно
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "BloodDrip"
 		e.Color = ColorSequence.new(Color3.fromRGB(90, 0, 0))
@@ -272,7 +272,13 @@ function Wounds.hit(player: Player, info: { zone: string, side: string?, close: 
 			player:SetAttribute("BlindUntil", now() + Config.BLIND_TIME)
 			result.eye = true
 		end
-	elseif info.zone == "Arm" and info.close and deep and rng:NextNumber() < zoneCfg.tearClose then
+	elseif
+		info.zone == "Arm"
+		and info.close
+		and deep
+		and not Config.SOFT_GORE -- в мягкой версии руку не отрывает, остаётся глубокая рана
+		and rng:NextNumber() < zoneCfg.tearClose
+	then
 		wound.torn = true
 		wound.bleed = Config.BLEED_DAMAGE * Config.TORN_ARM_BLEED
 		wound.part = tearOffArm(character, info.side or "Right")
@@ -491,7 +497,7 @@ task.spawn(function()
 				if w.bleed > 0 and not w.treated and t >= w.nextBleed then
 					w.nextBleed = t + rng:NextNumber(Config.BLEED_INTERVAL_MIN, Config.BLEED_INTERVAL_MAX)
 					humanoid:TakeDamage(w.bleed)
-					if w.part and w.part.Parent and rng:NextNumber() < 0.5 then
+					if w.part and w.part.Parent and not Config.SOFT_GORE and rng:NextNumber() < 0.5 then
 						playAt(w.part, Sounds.BloodDrip, 0.35)
 					end
 				end
@@ -568,13 +574,13 @@ if game:GetService("RunService"):IsStudio() then
 	local test = Instance.new("BindableFunction")
 	test.Name = "WoundsTest"
 	test.Parent = game:GetService("ServerStorage")
-	test.OnInvoke = function(action: string, player: Player, zone: string?, deep: boolean?, side: string?)
+	test.OnInvoke = function(action: string, player: Player, zone: string?, deep: boolean?, side: string?, close: boolean?)
 		local character = player.Character
 		if action == "hit" and character then
 			local partName = if zone == "Leg" then `{side or "Left"}UpperLeg` elseif zone == "Arm" then `{side or "Right"}UpperArm` elseif zone == "Head" then "Head" else "UpperTorso"
 			local part = character:FindFirstChild(partName) :: BasePart?
 			if part then
-				Wounds.hit(player, { zone = zone or "Torso", side = side or (if zone == "Leg" then "Left" else "Right"), close = false, part = part, deep = deep } :: any)
+				Wounds.hit(player, { zone = zone or "Torso", side = side or (if zone == "Leg" then "Left" else "Right"), close = close == true, part = part, deep = deep } :: any)
 			end
 		elseif action == "bandage" then
 			print("THE NEST bandage:", Wounds.bandage(player))
