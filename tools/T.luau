@@ -9,6 +9,8 @@
 --   .face()     — на сервере: выживший с талисманом стоит лицом к монстру в 4 studs
 --   .go(name)   — на сервере: выжившего к сейфу / ящику / могилам / алтарю ("Safe", "Chest", "Graves", "Altar")
 --   .monster()  — в редактировании: статуя монстра и большой талисман у дороги (посмотреть модели)
+--   .sounds()   — на сервере в тесте: загрузить все звуки и показать, какие не грузятся
+--   .floors()   — из чего сделан пол (по дереву скрипят доски)
 
 local Players = game:GetService("Players")
 
@@ -179,12 +181,13 @@ local function testSurvivor(): Player?
 	return sur
 end
 
--- Ранить выжившего: T.hurt("Leg", true) — глубокая рана ноги, T.hurt("Arm", false) — царапина руки
-function T.hurt(zone: string?, deep: boolean?, side: string?)
+-- Ранить выжившего: T.hurt("Leg", true) — глубокая рана ноги, T.hurt("Arm", false) — царапина руки.
+-- close = true — удар вплотную (только так может оторвать руку)
+function T.hurt(zone: string?, deep: boolean?, side: string?, close: boolean?)
 	local sur = testSurvivor()
 	local test = game.ServerStorage:FindFirstChild("WoundsTest")
 	if sur and test then
-		print(`THE NEST hurt {zone or "Leg"} deep={deep}:`, test:Invoke("hit", sur, zone or "Leg", deep == true, side))
+		print(`THE NEST hurt {zone or "Leg"} deep={deep}:`, test:Invoke("hit", sur, zone or "Leg", deep == true, side, close == true))
 	end
 end
 
@@ -263,6 +266,61 @@ function T.go(name: string?)
 		sur.Character:PivotTo(CFrame.new(pos + target:GetPivot().LookVector * 4 + Vector3.new(0, 3, 0)))
 		print(`THE NEST go: {sur.Name} у {target.Name}`)
 	end
+end
+
+-- Загрузить все звуки из Sounds.luau и показать, какие не грузятся (на сервере в тесте)
+function T.sounds()
+	local Sounds = require(game.ReplicatedStorage.Shared.Sounds:Clone())
+	local folder = Instance.new("Folder")
+	folder.Name = "SoundCheck"
+	folder.Parent = game:GetService("SoundService")
+	local list = {}
+	for name, v in Sounds do
+		for i, id in (if type(v) == "table" then v else { v }) do
+			local s = Instance.new("Sound")
+			s.SoundId = id
+			s.Volume = 0
+			s.Name = if type(v) == "table" then `{name}[{i}]` else name
+			s.Parent = folder
+			table.insert(list, s)
+		end
+	end
+	-- ждём до 15 сек, пока всё загрузится
+	local t0 = os.clock()
+	repeat
+		task.wait(0.5)
+		local all = true
+		for _, s in list do
+			all = all and s.IsLoaded
+		end
+	until all or os.clock() - t0 > 15
+	local bad = {}
+	for _, s in list do
+		if not s.IsLoaded or s.TimeLength <= 0 then
+			table.insert(bad, `{s.Name} {s.SoundId}`)
+		end
+	end
+	folder:Destroy()
+	print(`THE NEST sounds: проверено {#list}, не грузится {#bad}`)
+	for _, b in bad do
+		warn(`THE NEST sounds: {b}`)
+	end
+end
+
+-- Пол в доме: сколько деталей пола из дерева (по нему скрипят доски) и из чего остальные
+function T.floors()
+	local count: { [string]: number } = {}
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BasePart") and d.Size.Y <= 2 and d.Size.X >= 6 and d.Size.Z >= 6 and d.Anchored then
+			local k = d.Material.Name
+			count[k] = (count[k] or 0) + 1
+		end
+	end
+	local parts = {}
+	for k, n in count do
+		table.insert(parts, `{k}={n}`)
+	end
+	print(`THE NEST floors: {table.concat(parts, " ")}`)
 end
 
 function T.monster()

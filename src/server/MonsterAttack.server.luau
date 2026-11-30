@@ -291,12 +291,12 @@ local function swing(monster: Player, aim: Vector3)
 	Wounds.playAt(part, Sounds.ClawHit, 1)
 	local info = Wounds.hit(victim, { zone = zone, side = side, close = close, part = part })
 
-	-- брызги крови
+	-- брызги крови (в мягкой версии — серая пыль от одежды)
 	local splash = Instance.new("Attachment")
 	splash.WorldPosition = hitPos
 	splash.Parent = workspace.Terrain
 	local blood = Instance.new("ParticleEmitter")
-	blood.Color = ColorSequence.new(Color3.fromRGB(110, 0, 0))
+	blood.Color = ColorSequence.new(if Config.SOFT_GORE then Color3.fromRGB(70, 70, 75) else Color3.fromRGB(110, 0, 0))
 	blood.LightEmission = 0
 	blood.Size = NumberSequence.new(0.25, 0.05)
 	blood.Lifetime = NumberRange.new(0.3, 0.7)
